@@ -19,8 +19,10 @@ OmniMarkdown first maps every input format into a shared document model—headin
 
 ## Install
 
+OmniMarkdown is not published on PyPI yet. Install the current release directly from GitHub:
+
 ```bash
-pip install omnimarkdown
+pip install "omnimarkdown @ git+https://github.com/D-Vin02/omnimarkdown.git"
 ```
 
 For image OCR support, install the Tesseract executable for your operating system, then install the OCR extra:
@@ -58,6 +60,7 @@ omnimarkdown convert ./documents -o ./markdown_output --recursive
 ```
 
 Extracted images are written beside the Markdown file in a `<name>_assets` directory and referenced with relative paths.
+The asset directory is created only when the source actually contains an extracted image. For a single file, an output path without an extension is treated as a directory; explicit output files must end in `.md`.
 
 ## Python API
 
@@ -103,12 +106,22 @@ The shared model is defined in `src/omnimarkdown/models.py`. Add another parser 
 ## Current limitations
 
 - PDF heading recognition is heuristic because PDFs usually contain visual coordinates rather than semantic structure.
-- PDF table text may also appear in surrounding extracted paragraphs.
 - OCR quality depends on image resolution, selected language data, and the local Tesseract installation.
 - Complex spreadsheet layouts, charts, macros, equations, SmartArt, and multi-column reading order may need format-specific post-processing.
 - Password-protected or corrupted documents are not supported.
 
 The converter records recoverable problems in `result.document.warnings` and places important warnings in the generated Markdown.
+
+## What changed in 0.2.0
+
+- Preserve inline Word images in document order instead of appending them at the end.
+- Place detected PDF tables and images according to page position and remove duplicate table text blocks.
+- Treat a new suffixless output path as a directory and reject ambiguous non-Markdown output files.
+- Write Markdown atomically and close PDF and Excel resources even when parsing fails.
+- Avoid empty asset directories for text-only documents.
+- Expand regression coverage from 7 to 31 tests, including CLI and layout edge cases.
+
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Development
 

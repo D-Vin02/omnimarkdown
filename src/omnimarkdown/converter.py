@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from omnimarkdown.assets import AssetManager
 from omnimarkdown.models import Document
@@ -35,6 +36,23 @@ class Converter:
     def supported_suffixes(self) -> frozenset[str]:
         return frozenset(self.parsers)
 
+    @staticmethod
+    def _output_path(source: Path, output: str | Path | None) -> Path:
+        if output is None:
+            return source.with_suffix(".md")
+
+        requested = Path(output).expanduser()
+        if requested.exists() and requested.is_dir():
+            return (requested / f"{source.stem}.md").resolve()
+        if not requested.exists() and not requested.suffix:
+            return (requested / f"{source.stem}.md").resolve()
+        if requested.suffix.lower() != ".md":
+            raise ValueError(
+                "Output files must use the '.md' extension; use a path without "
+                "an extension to create an output directory."
+            )
+        return requested.resolve()
+
     def convert(
         self,
         source: str | Path,
@@ -54,18 +72,27 @@ class Converter:
                 f"Unsupported input type '{source_path.suffix}'. Supported: {supported}"
             )
 
-        if output is None:
-            markdown_path = source_path.with_suffix(".md")
-        else:
-            requested = Path(output).expanduser()
-            markdown_path = (
-                requested / f"{source_path.stem}.md" if requested.is_dir() else requested
-            )
-            markdown_path = markdown_path.resolve()
+        markdown_path = self._output_path(source_path, output)
         markdown_path.parent.mkdir(parents=True, exist_ok=True)
         assets_dir = markdown_path.parent / f"{markdown_path.stem}_assets"
         manager = AssetManager(assets_dir)
         options = ParseOptions(ocr=ocr, ocr_language=ocr_language, page_breaks=page_breaks)
         document = parser.parse(source_path, manager, options)
-        markdown_path.write_text(render_markdown(document, markdown_path.parent), encoding="utf-8")
+        markdown = render_markdown(document, markdown_path.parent)
+        temporary_path: Path | None = None
+        try:
+            with NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=markdown_path.parent,
+                prefix=f".{markdown_path.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as temporary:
+                temporary.write(markdown)
+                temporary_path = Path(temporary.name)
+            temporary_path.replace(markdown_path)
+        finally:
+            if temporary_path is not None and temporary_path.exists():
+                temporary_path.unlink()
         return ConversionResult(source_path, markdown_path, assets_dir, document)

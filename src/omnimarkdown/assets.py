@@ -9,9 +9,9 @@ from pathlib import Path
 class AssetManager:
     def __init__(self, directory: Path):
         self.directory = directory
-        self.directory.mkdir(parents=True, exist_ok=True)
 
     def write(self, data: bytes, suffix: str, stem: str = "image") -> Path:
+        self.directory.mkdir(parents=True, exist_ok=True)
         suffix = suffix.lower().lstrip(".") or "bin"
         digest = hashlib.sha256(data).hexdigest()[:12]
         path = self.directory / f"{stem}-{digest}.{suffix}"
